@@ -34,6 +34,7 @@ import { BotChatPaging } from './chat-tree/BotChatRowControls'
 import { useBotOwnChatTree } from './chat-tree/use-bot-chat-tree'
 import { useBotForWorkspace } from './workspaces/bot-workspace'
 import { BotPanelHeader } from './panel/BotPanelHeader'
+import { useOwnedBot } from './use-bot-chat-follow'
 import { useBotNeedsYouCount, useBotNow } from './use-bot-now'
 import { updateBotReporting } from './settings-view/bot-update-reporting'
 import { useBotPictureSetting } from '../settings/bots/use-bot-picture-setting'
@@ -78,7 +79,8 @@ function ChatsReadNote({ retry }: { retry: () => void }): React.JSX.Element {
 export default function BotChatsPanel(): React.JSX.Element | null {
   const workspaceId = useAppStoreKey('activeWorktreeId')
   const hostId = useAppStoreKey('activeWorkspaceExecutionHostId') ?? undefined
-  const bot = useBotForWorkspace(workspaceId, hostId)
+  const ownedBot = useOwnedBot()
+  const bot = useBotForWorkspace(workspaceId, hostId) ?? ownedBot
   return bot ? (
     <BotChatsTab key={botRefKey(bot)} bot={bot} workspaceId={workspaceId ?? undefined} />
   ) : null
