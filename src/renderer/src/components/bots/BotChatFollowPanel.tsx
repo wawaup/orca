@@ -14,13 +14,14 @@ import { useBots } from '@/lib/bot-catalog'
 import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { useShallow } from '@/store/shallow'
 import { structuredAgentSessionTargetForHost } from '@/runtime/native-chat/session-ownership/structured-agent-session-owner'
-import { structuredAgentSessionTabId } from '../../../../shared/agent-session/view/chat-pane-address'
-import type { AgentType } from '../../../../shared/agent-status/contracts/agent-status-types'
-import type { BotChatTreeChat } from '../../../../shared/bots/bot-chat-tree'
-import { folderWorkspaceKey } from '../../../../shared/workspace/identity/workspace-scope'
+import { structuredAgentSessionTabId } from '#shared/agent-session/view/chat-pane-address'
+import type { AgentType } from '#shared/agent-status/contracts/agent-status-types'
+import type { BotChatTreeChat } from '#shared/bots/bot-chat-tree'
+import { folderWorkspaceKey } from '#shared/workspace/identity/workspace-scope'
 import { openBotSession, openWorkspaceChatRow } from './bot-session-open'
 import { useBotOwnChatTree } from './chat-tree/use-bot-chat-tree'
 import { useBotChatFollow } from './use-bot-chat-follow'
+import { BotChatRoomHomeContext } from './chats/use-bot-chat-composer-room'
 import { NativeChatComposerEditorOwner } from '../native-chat/composer/editor/native-chat-composer-editor-owner'
 import { NativeChatHostOutageOwner } from '../native-chat/host-access/native-chat-host-outage-owner'
 import { NativeChatPaneLifetime } from '../native-chat/pane/ownership/native-chat-pane-lifetime'
@@ -118,6 +119,8 @@ export default function BotChatFollowPanel(): React.JSX.Element | null {
       agent,
       target,
       worktreeId: homeKey,
+      // Without a tab, the composer's `@` room needs the bot's Home and host named directly.
+      roomHome: mounted.tabId ? null : { workspaceId: homeKey, hostId: bot.hostId },
       conversation: `${mounted.owner || bot.hostId}\u0000${sessionId}`
     }
   }, [bot, chat?.run, chatId, follow.middleSessionKey, homeKey, mounted, sessionId])
@@ -196,16 +199,18 @@ export default function BotChatFollowPanel(): React.JSX.Element | null {
                   <ActivityPortalContainer visible>
                     <Activity mode="visible">
                       <Suspense fallback={null}>
-                        <NativeChatView
-                          mode="structured"
-                          tabId={view.tabId}
-                          groupId={view.groupId}
-                          sessionId={view.sessionId}
-                          agent={view.agent}
-                          isVisible
-                          isFocusedGroup={false}
-                          target={view.target}
-                        />
+                        <BotChatRoomHomeContext value={view.roomHome}>
+                          <NativeChatView
+                            mode="structured"
+                            tabId={view.tabId}
+                            groupId={view.groupId}
+                            sessionId={view.sessionId}
+                            agent={view.agent}
+                            isVisible
+                            isFocusedGroup={false}
+                            target={view.target}
+                          />
+                        </BotChatRoomHomeContext>
                       </Suspense>
                     </Activity>
                   </ActivityPortalContainer>

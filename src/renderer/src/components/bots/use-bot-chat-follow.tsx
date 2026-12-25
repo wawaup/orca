@@ -8,15 +8,18 @@ import {
   useState,
   type ReactNode
 } from 'react'
-import { useAppStoreFields } from '@/store/use-app-store-keys'
+import { useAppStoreFields, useAppStoreKey } from '@/store/use-app-store-keys'
 import { appStoreActions } from '@/store/actions'
-import { useBots } from '@/lib/bot-catalog'
+import { useBots, useBotsEnabled } from '@/lib/bot-catalog'
 import { useWorktreeGitCopyHostId } from '@/lib/workspace/ownership/worktree-git-copy'
 import { selectFrontTab } from '@/store/slices/tabs/active-tab-selection'
-import { physicalWorkspaceOf } from '../../../../shared/workspace/identity/person-workspace-key'
-import { normalizeWorkspaceSessionKeyToWorkspaceId } from '../../../../shared/workspace/identity/workspace-scope'
-import { LOCAL_EXECUTION_HOST_ID } from '../../../../shared/execution-host/execution-host'
-import type { Bot } from '../../../../shared/bot-types'
+import { physicalWorkspaceOf } from '#shared/workspace/identity/person-workspace-key'
+import { normalizeWorkspaceSessionKeyToWorkspaceId } from '#shared/workspace/identity/workspace-scope'
+import {
+  LOCAL_EXECUTION_HOST_ID,
+  parseRoutableExecutionHostId
+} from '#shared/execution-host/execution-host'
+import type { Bot } from '#shared/bot-types'
 import {
   botChatOwningSelection,
   botChatSelectionFromKey,
@@ -25,7 +28,7 @@ import {
   reduceBotChatFollow,
   type BotChatFollowCatalog,
   type BotChatOwner
-} from '../../../../shared/bots/bot-chat-follows-selection'
+} from '#shared/bots/bot-chat-follows-selection'
 import { findBotByWorkspace, useBotForWorkspace } from './workspaces/bot-workspace'
 import { useWorktreeBot } from './workspaces/use-worktree-bot'
 import { useBotOwnChatTree } from './chat-tree/use-bot-chat-tree'
@@ -92,7 +95,8 @@ function sessionShown(middleSessionKey: string, chatId: string, liveSessionId?: 
 }
 
 export function BotChatFollowProvider({ children }: { children: ReactNode }): React.JSX.Element {
-  const bots = useBots()
+  const botsOn = useBotsEnabled()
+  const bots = useBots(botsOn)
   const selectionKey = useAppStoreFields(
     [
       'activeView',
@@ -151,12 +155,18 @@ export function BotChatFollowProvider({ children }: { children: ReactNode }): Re
   )
   const selection = botChatSelectionFromKey(selectionKey)
   const workspaceId = selection.workspaceId ? physicalWorkspaceOf(selection.workspaceId) : null
-  const hostId = useWorktreeGitCopyHostId(workspaceId) ?? undefined
+  // A `person:` selection's physical id is its Home folder, which the copy lookup does not tie to the
+  // selected host, so the selection's own host comes first.
+  const selectedHost = useAppStoreKey('activeWorkspaceExecutionHostId')
+  const copyHostId = useWorktreeGitCopyHostId(workspaceId)
+  const hostId = parseRoutableExecutionHostId(selectedHost)?.id ?? copyHostId ?? undefined
   // A worker's workspace sits under its bot's home folder rather than naming the bot.
-  const folderBot = useWorktreeBot({ id: workspaceId ?? '', hostId }, workspaceId !== null)
-  const workspaceBot = workspaceId
-    ? (findBotByWorkspace(bots, workspaceId, hostId) ?? folderBot)
-    : null
+  const folderBot = useWorktreeBot(
+    { id: workspaceId ?? '', hostId },
+    botsOn && workspaceId !== null
+  )
+  const workspaceBot =
+    botsOn && workspaceId ? (findBotByWorkspace(bots, workspaceId, hostId) ?? folderBot) : null
   const workspaceTree = useBotOwnChatTree(workspaceBot)
   const ready =
     workspaceBot === null || workspaceTree.state === 'ready' || workspaceTree.state === 'failed'
@@ -166,12 +176,10 @@ export function BotChatFollowProvider({ children }: { children: ReactNode }): Re
   )
   const owner = ready ? botChatOwningSelection({ ...selection, workspaceId }, catalogs) : null
   const [follow, setFollow] = useState(INITIAL_BOT_CHAT_FOLLOW_STATE)
-  const next = reduceBotChatFollow(follow, {
-    type: 'selection',
-    key: selectionKey,
-    owner,
-    ready
-  })
+  // Turning bots off drops what was followed, since the reducer keeps an owner per selection.
+  const next = botsOn
+    ? reduceBotChatFollow(follow, { type: 'selection', key: selectionKey, owner, ready })
+    : INITIAL_BOT_CHAT_FOLLOW_STATE
   if (next !== follow) {
     setFollow(next)
   }
@@ -189,7 +197,7 @@ export function BotChatFollowProvider({ children }: { children: ReactNode }): Re
   const shownInMiddle = next.panelChat
     ? sessionShown(middleSessionKey, next.panelChat.chatId, panelRow?.liveSessionId)
     : false
-  const onBotHome = useBotForWorkspace(workspaceId) !== null
+  const onBotHome = useBotForWorkspace(workspaceId, hostId) !== null
   const [listFor, setListFor] = useState<string | null>(null)
   // Another selection ends the list override, so coming back follows again.
   if (listFor !== null && listFor !== selectionKey) {
