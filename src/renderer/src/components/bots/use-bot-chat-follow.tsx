@@ -9,6 +9,7 @@ import {
   type ReactNode
 } from 'react'
 import { useAppStoreFields } from '@/store/use-app-store-keys'
+import { appStoreActions } from '@/store/actions'
 import { useBots } from '@/lib/bot-catalog'
 import { useWorktreeGitCopyHostId } from '@/lib/workspace/ownership/worktree-git-copy'
 import { selectFrontTab } from '@/store/slices/tabs/active-tab-selection'
@@ -236,9 +237,7 @@ export function BotChatFollowProvider({ children }: { children: ReactNode }): Re
 }
 
 /** Selects the existing Chats tab once per owned chat, and again when that chat leaves the middle. */
-export function useBotChatFollowTab(
-  select: (tab: 'bot-chats', fromKeyboard: boolean) => void
-): void {
+export function useBotChatFollowTab(): void {
   const follow = useBotChatFollow()
   const mode = !follow.appliedOwner ? null : follow.showsCompanion ? 'companion' : 'list'
   const claimKey = follow.followedToken && mode ? `${follow.followedToken}\u0000${mode}` : null
@@ -246,8 +245,9 @@ export function useBotChatFollowTab(
     if (!claimBotChatFollowReveal(claimKey)) {
       return
     }
-    select('bot-chats', false)
-  }, [claimKey, select])
+    // Not a user pick, so a pending shared-agent open keeps waiting.
+    appStoreActions.setRightSidebarTab('bot-chats')
+  }, [claimKey])
 }
 
 /** The bot the middle selection belongs to, or null outside the sidebar and when it belongs to none. */

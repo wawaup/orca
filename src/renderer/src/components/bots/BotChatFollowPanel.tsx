@@ -93,7 +93,8 @@ export default function BotChatFollowPanel(): React.JSX.Element | null {
   const title = chat?.title || t('bots.chatFollow.chat', 'Chat')
   const chats = tree.chats
   const view = useMemo(() => {
-    if (!bot || !homeKey || !sessionId) {
+    // A `run:` row names a terminal run, not a chat session, so Open reveals it instead.
+    if (!bot || !homeKey || !sessionId || chat?.run) {
       return null
     }
     if (
@@ -119,7 +120,7 @@ export default function BotChatFollowPanel(): React.JSX.Element | null {
       worktreeId: homeKey,
       conversation: `${mounted.owner || bot.hostId}\u0000${sessionId}`
     }
-  }, [bot, chatId, follow.middleSessionKey, homeKey, mounted, sessionId])
+  }, [bot, chat?.run, chatId, follow.middleSessionKey, homeKey, mounted, sessionId])
   const alreadyOpen =
     sessionIsShown(follow.middleSessionKey, sessionId) ||
     sessionIsShown(follow.middleSessionKey, chatId ?? '')

@@ -13,8 +13,9 @@ import type { Bot } from '../../../../../shared/bot-types'
 /** The bot page's Connectors tab: the same list as Settings › Bots › Connectors. */
 export default function BotConnectorsPanel(): React.JSX.Element | null {
   const workspaceId = useAppStoreKey('activeWorktreeId')
+  const hostId = useAppStoreKey('activeWorkspaceExecutionHostId') ?? undefined
   const ownedBot = useOwnedBot()
-  const bot = useBotForWorkspace(workspaceId) ?? ownedBot
+  const bot = useBotForWorkspace(workspaceId, hostId) ?? ownedBot
   return bot ? <BotConnectorsPanelBody key={botRefKey(bot)} bot={bot} /> : null
 }
 

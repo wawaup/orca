@@ -133,6 +133,10 @@ function placedChat(
 ): string | undefined {
   const byHost = catalog.workspaceChatsByHost
   if (!byHost) {
+    // An older host's bare map also merges same-id workspaces on two hosts: leave it to the workers.
+    if (hostId) {
+      return undefined
+    }
     const placed = catalog.workspaceChats[workspaceId]
     const home = catalog.homeChatId ? chatForSession(catalog, catalog.homeChatId) : null
     return placed === home ? undefined : placed

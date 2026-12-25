@@ -107,7 +107,7 @@ function RightSidebarInner(): React.JSX.Element {
     // A worker keeps Files selectable. Only a bot's or group's own home leads with Home.
     leadWithFirstTab: follow.onBotHome || items.isGroupHome
   })
-  useBotChatFollowTab(selectActivityTab)
+  useBotChatFollowTab()
 
   const { order, botOrder, hidden } = useAppStoreFields(
     ['activityBarOrder', 'activityBarBotOrder', 'activityBarHidden'],

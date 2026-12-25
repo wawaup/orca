@@ -88,6 +88,14 @@ describe('bot chat owning the middle selection', () => {
     expect(
       botChatOwningSelection(selection({ workspaceId: 'wt-twin', hostId: 'runtime:box' }), [tree])
     ).toEqual(owner(side))
+    // An older host sends only the bare map, which cannot tell the twins apart.
+    const older = { ...tree, workspaceChatsByHost: undefined }
+    expect(
+      botChatOwningSelection(selection({ workspaceId: 'wt-twin', hostId: 'local' }), [older])
+    ).toBeNull()
+    expect(
+      botChatOwningSelection(selection({ workspaceId: 'wt-twin', hostId: 'runtime:box' }), [older])
+    ).toEqual(owner(side))
   })
 
   it('reads a paired bot’s own `local` stamps as its host, and a named host first', () => {
