@@ -90,6 +90,52 @@ describe('bot chat owning the middle selection', () => {
     ).toEqual(owner(side))
   })
 
+  it('reads a paired bot’s own `local` stamps as its host, and a named host first', () => {
+    const paired = (overrides: Partial<BotChatFollowCatalog>): BotChatFollowCatalog =>
+      catalog({ hostId: 'runtime:box', workspaceChats: {}, ...overrides })
+    const onBox = selection({ workspaceId: 'wt-own', hostId: 'runtime:box' })
+    const boxOwner = (chatId: string): BotChatOwner => ({ ...owner(chatId), hostId: 'runtime:box' })
+    expect(
+      botChatOwningSelection(onBox, [
+        paired({ workspaceChatsByHost: { 'local\u0000wt-own': side } })
+      ])
+    ).toEqual(boxOwner(side))
+    expect(
+      botChatOwningSelection(onBox, [
+        paired({
+          chats: [{ chatId: side, workers: [{ worktreeId: 'wt-own' }] }],
+          workspaceChatsByHost: {}
+        })
+      ])
+    ).toEqual(boxOwner(side))
+    expect(
+      botChatOwningSelection(onBox, [
+        paired({
+          workspaceChatsByHost: { 'runtime:box\u0000wt-own': side, 'local\u0000wt-own': home }
+        })
+      ])
+    ).toEqual(boxOwner(side))
+    expect(
+      botChatOwningSelection(selection({ workspaceId: 'wt-own', hostId: 'local' }), [
+        paired({ workspaceChatsByHost: { 'local\u0000wt-own': side } })
+      ])
+    ).toBeNull()
+  })
+
+  it('does not take a workspace filed under Home for display as owned by Home', () => {
+    const handPlaced = { workspaceChats: { 'wt-moved-in': home } }
+    const onLocal = selection({ workspaceId: 'wt-moved-in', hostId: 'local' })
+    expect(
+      botChatOwningSelection(onLocal, [catalog({ ...handPlaced, workspaceChatsByHost: {} })])
+    ).toBeNull()
+    expect(botChatOwningSelection(onLocal, [catalog(handPlaced)])).toBeNull()
+    expect(
+      botChatOwningSelection(onLocal, [
+        catalog({ ...handPlaced, workspaceChatsByHost: { 'local\u0000wt-moved-in': home } })
+      ])
+    ).toEqual(owner(home))
+  })
+
   it('does not treat an unmapped workspace as the home chat', () => {
     expect(
       botChatOwningSelection(selection({ workspaceId: 'wt-stray', contentType: 'terminal' }), [
@@ -109,7 +155,7 @@ describe('bot chat owning the middle selection', () => {
   it('stays unknown when two chats claim the selection', () => {
     const other = catalog({
       botId: 'bot-2',
-      workspaceChats: { 'wt-side': home }
+      workspaceChats: { 'wt-side': 'bot-2-chat' }
     })
     expect(
       botChatOwningSelection(selection({ workspaceId: 'wt-side', contentType: 'terminal' }), [

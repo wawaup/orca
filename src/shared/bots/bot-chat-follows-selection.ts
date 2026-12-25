@@ -10,7 +10,7 @@ export type BotChatOwner = {
 export type BotChatFollowWorker = {
   worktreeId?: string
   paneKey?: string
-  /** Absent for a local worker. */
+  /** As the bot's runtime names it: absent or `local` is the bot's own host. */
   hostId?: string
 }
 
@@ -27,9 +27,9 @@ export type BotChatFollowCatalog = {
   /** The bot's home chat session, used only when no listed chat already names it. */
   homeChatId: string | null
   chats: readonly BotChatFollowChat[]
-  /** Workspaces a Dispatch placed under a chat. Absent keys are not the home chat. */
+  /** Workspaces under each chat; also files hand-placed ones under Home, which shows but does not own them. */
   workspaceChats: Readonly<Record<string, string>>
-  /** The same placement keyed by `${hostId}\0${worktreeId}`, so same-id twins on two hosts stay apart. */
+  /** Only Dispatch and chat-origin placements, keyed by `${hostId}\0${worktreeId}` in the runtime's host terms. */
   workspaceChatsByHost?: Readonly<Record<string, string>>
 }
 
@@ -119,24 +119,43 @@ function chatForSession(catalog: BotChatFollowCatalog, entityId: string): string
   return catalog.homeChatId === entityId ? catalog.homeChatId : null
 }
 
+/** The bot's runtime stamps its own host `local` (or nothing); read that as the bot's host. */
+function viewerHost(stamp: string | undefined, botHostId: string): string {
+  return !stamp || stamp === LOCAL_EXECUTION_HOST_ID ? botHostId : stamp
+}
+
+/** The chat a Dispatch or chat origin placed the workspace under. The bare map also files
+ *  hand-placed workspaces under Home for display, which is not evidence of an owning chat. */
 function placedChat(
   catalog: BotChatFollowCatalog,
   workspaceId: string,
   hostId: string | null | undefined
 ): string | undefined {
   const byHost = catalog.workspaceChatsByHost
-  if (byHost && hostId) {
-    const placed = byHost[`${hostId}${SEP}${workspaceId}`]
-    if (placed) {
-      return placed
+  if (!byHost) {
+    const placed = catalog.workspaceChats[workspaceId]
+    const home = catalog.homeChatId ? chatForSession(catalog, catalog.homeChatId) : null
+    return placed === home ? undefined : placed
+  }
+  const suffix = `${SEP}${workspaceId}`
+  let placed: string | undefined
+  let explicit = false
+  for (const [key, chatId] of Object.entries(byHost)) {
+    if (!key.endsWith(suffix)) {
+      continue
     }
-    // Placed only on another host: the bare id would name that twin's chat.
-    const suffix = `${SEP}${workspaceId}`
-    if (Object.keys(byHost).some((key) => key.endsWith(suffix))) {
-      return undefined
+    const stamp = key.slice(0, -suffix.length)
+    if (hostId && viewerHost(stamp, catalog.hostId) !== hostId) {
+      continue
+    }
+    // A key that names the host beats the runtime's `local` stamp for the same host.
+    const named = stamp !== LOCAL_EXECUTION_HOST_ID
+    if (placed === undefined || (named && !explicit)) {
+      placed = chatId
+      explicit = named
     }
   }
-  return catalog.workspaceChats[workspaceId]
+  return placed
 }
 
 function addOwner(
@@ -201,7 +220,7 @@ export function botChatOwningSelection(
             worker.paneKey === selection.paneKey) ||
           (selection.workspaceId != null &&
             worker.worktreeId === selection.workspaceId &&
-            (!selection.hostId || (worker.hostId ?? LOCAL_EXECUTION_HOST_ID) === selection.hostId))
+            (!selection.hostId || viewerHost(worker.hostId, catalog.hostId) === selection.hostId))
       )
       if (matched) {
         addOwner(byWorker, catalog, chat.chatId)

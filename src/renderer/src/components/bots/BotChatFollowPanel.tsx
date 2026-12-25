@@ -183,7 +183,13 @@ export default function BotChatFollowPanel(): React.JSX.Element | null {
                 : null
             }
           >
-            <NativeChatPaneLifetime isVisible shown conversationKey={view.conversation}>
+            {/* A tab-less view keeps local state, so a new chat needs a fresh instance. */}
+            <NativeChatPaneLifetime
+              key={view.registered ? undefined : view.conversation}
+              isVisible
+              shown
+              conversationKey={view.conversation}
+            >
               <NativeChatHostOutageOwner target={view.target}>
                 <NativeChatComposerEditorOwner>
                   <ActivityPortalContainer visible>

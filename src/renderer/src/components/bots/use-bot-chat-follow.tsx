@@ -190,6 +190,10 @@ export function BotChatFollowProvider({ children }: { children: ReactNode }): Re
     : false
   const onBotHome = useBotForWorkspace(workspaceId) !== null
   const [listFor, setListFor] = useState<string | null>(null)
+  // Another selection ends the list override, so coming back follows again.
+  if (listFor !== null && listFor !== selectionKey) {
+    setListFor(null)
+  }
   const showList = useCallback(() => setListFor(selectionKey), [selectionKey])
   const ownerBotMatches =
     next.appliedOwner != null &&
